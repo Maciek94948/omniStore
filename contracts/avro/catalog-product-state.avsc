@@ -1,0 +1,35 @@
+{
+ "type": "record",
+ "name": "ProductState",
+ "namespace": "com.omnistore.contracts",
+ "fields": [
+  {
+   "name": "eventId",
+   "type": "string"
+  },
+  {
+   "name": "sku",
+   "type": "string"
+  },
+  {
+   "name": "name",
+   "type": "string"
+  },
+  {
+   "name": "description",
+   "type": "string"
+  },
+  {
+   "name": "category",
+   "type": "string"
+  },
+  {
+   "name": "price",
+   "type": "string"
+  },
+  {
+   "name": "active",
+   "type": "boolean"
+  }
+ ]
+}

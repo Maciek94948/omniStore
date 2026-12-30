@@ -1,0 +1,19 @@
+{
+ "type": "record",
+ "name": "AuthorizePayment",
+ "namespace": "com.omnistore.contracts",
+ "fields": [
+  {
+   "name": "eventId",
+   "type": "string"
+  },
+  {
+   "name": "orderId",
+   "type": "string"
+  },
+  {
+   "name": "amount",
+   "type": "string"
+  }
+ ]
+}

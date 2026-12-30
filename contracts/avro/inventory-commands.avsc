@@ -1,0 +1,53 @@
+[
+ {
+  "type": "record",
+  "name": "ReserveStock",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   },
+   {
+    "name": "items",
+    "type": {
+     "type": "array",
+     "items": {
+      "type": "record",
+      "name": "ReserveLine",
+      "namespace": "com.omnistore.contracts",
+      "fields": [
+       {
+        "name": "sku",
+        "type": "string"
+       },
+       {
+        "name": "quantity",
+        "type": "int"
+       }
+      ]
+     }
+    }
+   }
+  ]
+ },
+ {
+  "type": "record",
+  "name": "ReleaseStock",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   }
+  ]
+ }
+]

@@ -1,0 +1,66 @@
+{
+ "realm": "omnistore",
+ "enabled": true,
+ "roles": {
+  "realm": [
+   {
+    "name": "ROLE_CUSTOMER"
+   },
+   {
+    "name": "ROLE_ADMIN"
+   }
+  ]
+ },
+ "clients": [
+  {
+   "clientId": "omnistore-spa",
+   "publicClient": true,
+   "standardFlowEnabled": true,
+   "redirectUris": [
+    "http://localhost:4200/*"
+   ],
+   "webOrigins": [
+    "http://localhost:4200"
+   ],
+   "attributes": {
+    "pkce.code.challenge.method": "S256"
+   }
+  }
+ ],
+ "users": [
+  {
+   "username": "customer",
+   "enabled": true,
+   "email": "customer@omnistore.local",
+   "firstName": "customer",
+   "lastName": "Test",
+   "credentials": [
+    {
+     "type": "password",
+     "value": "customer",
+     "temporary": false
+    }
+   ],
+   "realmRoles": [
+    "ROLE_CUSTOMER"
+   ]
+  },
+  {
+   "username": "admin",
+   "enabled": true,
+   "email": "admin@omnistore.local",
+   "firstName": "admin",
+   "lastName": "Test",
+   "credentials": [
+    {
+     "type": "password",
+     "value": "admin",
+     "temporary": false
+    }
+   ],
+   "realmRoles": [
+    "ROLE_ADMIN"
+   ]
+  }
+ ]
+}

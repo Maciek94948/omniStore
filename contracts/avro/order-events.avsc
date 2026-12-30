@@ -1,0 +1,76 @@
+[
+ {
+  "type": "record",
+  "name": "OrderCreated",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   },
+   {
+    "name": "items",
+    "type": {
+     "type": "array",
+     "items": {
+      "type": "record",
+      "name": "OrderLine",
+      "namespace": "com.omnistore.contracts",
+      "fields": [
+       {
+        "name": "sku",
+        "type": "string"
+       },
+       {
+        "name": "quantity",
+        "type": "int"
+       }
+      ]
+     }
+    }
+   },
+   {
+    "name": "amount",
+    "type": "string"
+   }
+  ]
+ },
+ {
+  "type": "record",
+  "name": "OrderConfirmed",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   }
+  ]
+ },
+ {
+  "type": "record",
+  "name": "OrderCancelled",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   },
+   {
+    "name": "reason",
+    "type": "string"
+   }
+  ]
+ }
+]

@@ -1,0 +1,51 @@
+[
+ {
+  "type": "record",
+  "name": "StockReserved",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   }
+  ]
+ },
+ {
+  "type": "record",
+  "name": "StockRejected",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   },
+   {
+    "name": "reason",
+    "type": "string"
+   }
+  ]
+ },
+ {
+  "type": "record",
+  "name": "StockReleased",
+  "namespace": "com.omnistore.contracts",
+  "fields": [
+   {
+    "name": "eventId",
+    "type": "string"
+   },
+   {
+    "name": "orderId",
+    "type": "string"
+   }
+  ]
+ }
+]

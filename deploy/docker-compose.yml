@@ -1,0 +1,116 @@
+services:
+  kafka:
+    image: confluentinc/cp-kafka:7.7.1
+    ports: ["9092:9092"]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:29093
+      KAFKA_LISTENERS: PLAINTEXT://kafka:29092,CONTROLLER://kafka:29093,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+    volumes: ["kafka_data:/var/lib/kafka/data"]
+    healthcheck: {test: ["CMD-SHELL", "cub kafka-ready -b kafka:29092 1 20"], interval: 10s, timeout: 10s, retries: 20}
+  kafka-init:
+    image: confluentinc/cp-kafka:7.7.1
+    depends_on: {kafka: {condition: service_healthy}}
+    volumes: ["./kafka/create-topics.sh:/create-topics.sh:ro"]
+    entrypoint: ["/bin/bash", "/create-topics.sh"]
+  schema-registry:
+    image: confluentinc/cp-schema-registry:7.7.1
+    ports: ["8081:8081"]
+    depends_on: {kafka: {condition: service_healthy}}
+    environment:
+      SCHEMA_REGISTRY_HOST_NAME: schema-registry
+      SCHEMA_REGISTRY_KAFKASTORE_BOOTSTRAP_SERVERS: kafka:29092
+      SCHEMA_REGISTRY_SCHEMA_COMPATIBILITY_LEVEL: backward
+    healthcheck: {test: ["CMD-SHELL", "curl -sf http://localhost:8081/subjects"], interval: 10s, timeout: 10s, retries: 20}
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:v1.1.0
+    ports: ["8080:8080"]
+    environment:
+      KAFKA_CLUSTERS_0_NAME: omnistore
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      KAFKA_CLUSTERS_0_SCHEMAREGISTRY: http://schema-registry:8081
+  postgres:
+    image: postgres:16-alpine
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-omnistore_admin}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:-change_me_local}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./postgres/init-databases.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    healthcheck: {test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d postgres"], interval: 10s, timeout: 10s, retries: 20}
+  redis:
+    image: redis:7-alpine
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    ports: ["9200:9200"]
+    environment: {discovery.type: single-node, xpack.security.enabled: "false", ES_JAVA_OPTS: "-Xms512m -Xmx512m"}
+    volumes: ["elasticsearch_data:/usr/share/elasticsearch/data"]
+    healthcheck: {test: ["CMD-SHELL", "curl -sf http://localhost:9200/_cluster/health"], interval: 10s, timeout: 10s, retries: 20}
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev --import-realm
+    ports: ["8180:8080"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-admin_local}
+      KC_HOSTNAME: http://localhost:8180
+      KC_HOSTNAME_BACKCHANNEL_DYNAMIC: "true"
+      KC_DB: postgres
+      KC_DB_URL: jdbc:postgresql://postgres:5432/keycloak_db
+      KC_DB_USERNAME: keycloak_user
+      KC_DB_PASSWORD: keycloak_pass
+    volumes: ["./keycloak/omnistore-realm.json:/opt/keycloak/data/import/omnistore-realm.json:ro"]
+    depends_on: {postgres: {condition: service_healthy}}
+  api-gateway:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: api-gateway}}
+    ports: ["8082:8080"]
+    environment: {"SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_ISSUER_URI": "http://localhost:8180/realms/omnistore", "SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI": "http://keycloak:8080/realms/omnistore/protocol/openid-connect/certs", "SPRING_DATA_REDIS_HOST": "redis"}
+    depends_on: {"keycloak": {"condition": "service_started"}, "redis": {"condition": "service_started"}}
+  catalog-command-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: catalog-command-service}}
+    environment: {"KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081", "SPRING_DATASOURCE_URL": "jdbc:postgresql://postgres:5432/catalog_write_db", "SPRING_DATASOURCE_USERNAME": "catalog_user", "SPRING_DATASOURCE_PASSWORD": "catalog_pass"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}, "postgres": {"condition": "service_healthy"}}
+  catalog-query-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: catalog-query-service}}
+    environment: {"KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081", "ELASTICSEARCH_URIS": "http://elasticsearch:9200"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}, "elasticsearch": {"condition": "service_healthy"}}
+  order-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: order-service}}
+    environment: {"SPRING_SECURITY_OAUTH2_RESOURCESERVER_JWT_JWK_SET_URI": "http://keycloak:8080/realms/omnistore/protocol/openid-connect/certs", "KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081", "SPRING_DATASOURCE_URL": "jdbc:postgresql://postgres:5432/order_db", "SPRING_DATASOURCE_USERNAME": "order_user", "SPRING_DATASOURCE_PASSWORD": "order_pass"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}, "postgres": {"condition": "service_healthy"}}
+  inventory-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: inventory-service}}
+    environment: {"KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081", "SPRING_DATASOURCE_URL": "jdbc:postgresql://postgres:5432/inventory_db", "SPRING_DATASOURCE_USERNAME": "inventory_user", "SPRING_DATASOURCE_PASSWORD": "inventory_pass"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}, "postgres": {"condition": "service_healthy"}}
+  payment-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: payment-service}}
+    environment: {"KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081", "SPRING_DATASOURCE_URL": "jdbc:postgresql://postgres:5432/payment_db", "SPRING_DATASOURCE_USERNAME": "payment_user", "SPRING_DATASOURCE_PASSWORD": "payment_pass"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}, "postgres": {"condition": "service_healthy"}}
+  notification-service:
+    profiles: ["apps"]
+    build: {context: .., dockerfile: deploy/Dockerfile.java, args: {SERVICE: notification-service}}
+    environment: {"KAFKA_BOOTSTRAP_SERVERS": "kafka:29092", "SCHEMA_REGISTRY_URL": "http://schema-registry:8081"}
+    depends_on: {"kafka-init": {"condition": "service_completed_successfully"}, "schema-registry": {"condition": "service_healthy"}}
+  frontend:
+    profiles: ["apps"]
+    build: {context: ../frontend}
+    ports: ["4200:80"]
+volumes: {kafka_data: {}, postgres_data: {}, elasticsearch_data: {}}
